@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { type AgentState } from '@livekit/components-react';
+import {
+  type AgentMotionPreference,
+  stepIntervalForMotion,
+  useAgentMotion,
+} from '@/hooks/agents-ui/use-agent-motion';
 
 function findGcdLessThan(columns: number, max: number = columns): number {
   function gcd(a: number, b: number): number {
@@ -42,8 +47,10 @@ function generateListeningSequenceBar(columns: number): number[][] {
 export const useAgentAudioVisualizerRadialAnimator = (
   state: AgentState | undefined,
   barCount: number,
-  interval: number
+  interval: number,
+  motionPreference: AgentMotionPreference = 'auto'
 ): number[] => {
+  const motion = useAgentMotion(motionPreference);
   const [index, setIndex] = useState(0);
   const [sequence, setSequence] = useState<number[][]>([[]]);
 
@@ -64,12 +71,15 @@ export const useAgentAudioVisualizerRadialAnimator = (
 
   const animationFrameId = useRef<number | null>(null);
   useEffect(() => {
+    // Still holds the pattern's first frame; calm steps through it more slowly
+    const stepInterval = stepIntervalForMotion(interval, motion);
+    if (stepInterval === null) return;
     let startTime = performance.now();
 
     const animate = (time: DOMHighResTimeStamp) => {
       const timeElapsed = time - startTime;
 
-      if (timeElapsed >= interval) {
+      if (timeElapsed >= stepInterval) {
         setIndex((prev) => prev + 1);
         startTime = time;
       }
@@ -84,7 +94,7 @@ export const useAgentAudioVisualizerRadialAnimator = (
         cancelAnimationFrame(animationFrameId.current);
       }
     };
-  }, [interval, barCount, state, sequence.length]);
+  }, [interval, barCount, state, sequence.length, motion]);
 
-  return sequence[index % sequence.length] ?? [];
+  return sequence[motion === 'still' ? 0 : index % sequence.length] ?? [];
 };
