@@ -17,6 +17,11 @@ import {
   useMultibandTrackVolume,
 } from '@livekit/components-react';
 import { useAgentAudioVisualizerBarAnimator } from '@/hooks/agents-ui/use-agent-audio-visualizer-bar';
+import {
+  type AgentMotionPreference,
+  bandsForMotion,
+  useAgentMotion,
+} from '@/hooks/agents-ui/use-agent-motion';
 import { cn } from '@/lib/shadcn/utils';
 
 /**
@@ -124,6 +129,12 @@ export interface AgentAudioVisualizerBarProps {
    */
   volumeBands?: number[];
   /**
+   * How much the visualizer may move. `auto` (the default) follows the user's
+   * `prefers-reduced-motion` setting and uses `calm` when it is set. `calm` keeps showing
+   * the agent state and voice with slow, small motion; `still` stops ongoing motion.
+   */
+  motion?: AgentMotionPreference;
+  /**
    * Additional CSS class names to apply to the container.
    */
   className?: string;
@@ -157,6 +168,7 @@ export function AgentAudioVisualizerBar({
   barCount,
   audioTrack,
   volumeBands,
+  motion: motionPreference = 'auto',
   className,
   children,
   style,
@@ -201,15 +213,20 @@ export function AgentAudioVisualizerBar({
     }
   }, [state, _barCount]);
 
+  const motion = useAgentMotion(motionPreference);
   const highlightedIndices = useAgentAudioVisualizerBarAnimator(
     state,
     _barCount,
-    sequencerInterval
+    sequencerInterval,
+    motion
   );
 
   const bands = useMemo(
-    () => (state === 'speaking' ? resolvedVolumeBands : new Array(_barCount).fill(0)),
-    [state, resolvedVolumeBands, _barCount]
+    () =>
+      state === 'speaking'
+        ? bandsForMotion(resolvedVolumeBands, motion)
+        : new Array(_barCount).fill(0),
+    [state, resolvedVolumeBands, _barCount, motion]
   );
 
   if (children && Array.isArray(children)) {

@@ -21,6 +21,11 @@ import {
   type Coordinate,
   useAgentAudioVisualizerGridAnimator,
 } from '@/hooks/agents-ui/use-agent-audio-visualizer-grid';
+import {
+  type AgentMotionPreference,
+  bandsForMotion,
+  useAgentMotion,
+} from '@/hooks/agents-ui/use-agent-motion';
 import { cn } from '@/lib/shadcn/utils';
 
 /**
@@ -224,6 +229,12 @@ export type AgentAudioVisualizerGridProps = GridOptions & {
    */
   volumeBands?: number[];
   /**
+   * How much the visualizer may move. `auto` (the default) follows the user's
+   * `prefers-reduced-motion` setting and uses `calm` when it is set. `calm` keeps showing
+   * the agent state and voice with slow, small motion; `still` stops ongoing motion.
+   */
+  motion?: AgentMotionPreference;
+  /**
    * Additional CSS class names to apply to the container.
    */
   className?: string;
@@ -264,16 +275,18 @@ export function AgentAudioVisualizerGrid({
   children,
   audioTrack,
   volumeBands,
+  motion: motionPreference = 'auto',
   style,
   ...props
 }: AgentAudioVisualizerGridProps & ComponentProps<'div'>) {
   const { columnCount, rowCount, items } = useGrid(size, _columnCount, _rowCount);
+  const motion = useAgentMotion(motionPreference);
   const highlightedCoordinate = useAgentAudioVisualizerGridAnimator(
     state,
     rowCount,
     columnCount,
     interval,
-    radius
+    { radius, motion }
   );
   const multibandVolume = useMultibandTrackVolume(audioTrack, {
     bands: columnCount,
@@ -283,6 +296,10 @@ export function AgentAudioVisualizerGrid({
   const resolvedVolumeBands = volumeBands
     ? normalizeVolumeBands(volumeBands, columnCount)
     : multibandVolume;
+  const shownBands = useMemo(
+    () => bandsForMotion(resolvedVolumeBands, motion),
+    [resolvedVolumeBands, motion]
+  );
 
   if (children && Array.isArray(children)) {
     throw new Error('AgentAudioVisualizerGrid children must be a single element.');
@@ -305,7 +322,7 @@ export function AgentAudioVisualizerGrid({
           interval={interval}
           rowCount={rowCount}
           columnCount={columnCount}
-          volumeBands={resolvedVolumeBands}
+          volumeBands={shownBands}
           highlightedCoordinate={highlightedCoordinate}
         >
           {children ?? <div className={AgentAudioVisualizerGridCellVariants({ size })} />}
