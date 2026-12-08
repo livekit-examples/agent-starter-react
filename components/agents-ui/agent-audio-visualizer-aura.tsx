@@ -6,6 +6,7 @@ import { type LocalAudioTrack, type RemoteAudioTrack } from 'livekit-client';
 import { type AgentState, type TrackReferenceOrPlaceholder } from '@livekit/components-react';
 import { ReactShaderToy } from '@/components/agents-ui/react-shader-toy';
 import { useAgentAudioVisualizerAura } from '@/hooks/agents-ui/use-agent-audio-visualizer-aura';
+import { type AgentMotionPreference } from '@/hooks/agents-ui/use-agent-motion';
 import { cn } from '@/lib/shadcn/utils';
 
 const DEFAULT_COLOR = '#1FD5F9';
@@ -430,6 +431,12 @@ export interface AgentAudioVisualizerAuraProps {
    * Volume value (0-1) to use instead of the value computed from the audioTrack.
    */
   volume?: number;
+  /**
+   * How much the visualizer may move. `auto` (the default) follows the user's
+   * `prefers-reduced-motion` setting and uses `calm` when it is set. `calm` keeps showing
+   * the agent state and voice with slow, small motion; `still` stops ongoing motion.
+   */
+  motion?: AgentMotionPreference;
 }
 
 /**
@@ -455,6 +462,7 @@ export function AgentAudioVisualizerAura({
   colorShift = 0.05,
   audioTrack,
   volume,
+  motion = 'auto',
   themeMode,
   className,
   ref,
@@ -465,7 +473,8 @@ export function AgentAudioVisualizerAura({
   const { speed, scale, amplitude, frequency, brightness } = useAgentAudioVisualizerAura(
     state,
     audioTrack,
-    volume
+    volume,
+    motion
   );
 
   return (

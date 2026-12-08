@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { type AgentState } from '@livekit/components-react';
+import {
+  type AgentMotionPreference,
+  stepIntervalForMotion,
+  useAgentMotion,
+} from '@/hooks/agents-ui/use-agent-motion';
 
 function generateConnectingSequenceBar(columns: number): number[][] {
   const seq = [];
@@ -21,8 +26,10 @@ function generateListeningSequenceBar(columns: number): number[][] {
 export function useAgentAudioVisualizerBarAnimator(
   state: AgentState | undefined,
   columns: number,
-  interval: number
+  interval: number,
+  motionPreference: AgentMotionPreference = 'auto'
 ): number[] {
+  const motion = useAgentMotion(motionPreference);
   const [index, setIndex] = useState(0);
   const [sequence, setSequence] = useState<number[][]>([[]]);
 
@@ -44,12 +51,15 @@ export function useAgentAudioVisualizerBarAnimator(
 
   const animationFrameId = useRef<number | null>(null);
   useEffect(() => {
+    // Still holds the pattern's first frame; calm steps through it more slowly
+    const stepInterval = stepIntervalForMotion(interval, motion);
+    if (stepInterval === null) return;
     let startTime = performance.now();
 
     const animate = (time: DOMHighResTimeStamp) => {
       const timeElapsed = time - startTime;
 
-      if (timeElapsed >= interval) {
+      if (timeElapsed >= stepInterval) {
         setIndex((prev) => prev + 1);
         startTime = time;
       }
@@ -64,7 +74,7 @@ export function useAgentAudioVisualizerBarAnimator(
         cancelAnimationFrame(animationFrameId.current);
       }
     };
-  }, [interval, columns, state, sequence.length]);
+  }, [interval, columns, state, sequence.length, motion]);
 
-  return sequence[index % sequence.length] ?? [];
+  return sequence[motion === 'still' ? 0 : index % sequence.length] ?? [];
 }

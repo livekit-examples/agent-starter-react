@@ -9,6 +9,11 @@ import {
   useMultibandTrackVolume,
 } from '@livekit/components-react';
 import { useAgentAudioVisualizerRadialAnimator } from '@/hooks/agents-ui/use-agent-audio-visualizer-radial';
+import {
+  type AgentMotionPreference,
+  bandsForMotion,
+  useAgentMotion,
+} from '@/hooks/agents-ui/use-agent-motion';
 import { cn } from '@/lib/shadcn/utils';
 
 /**
@@ -89,6 +94,12 @@ export interface AgentAudioVisualizerRadialProps {
    */
   volumeBands?: number[];
   /**
+   * How much the visualizer may move. `auto` (the default) follows the user's
+   * `prefers-reduced-motion` setting and uses `calm` when it is set. `calm` keeps showing
+   * the agent state and voice with slow, small motion; `still` stops ongoing motion.
+   */
+  motion?: AgentMotionPreference;
+  /**
    * Additional CSS class names to apply to the container.
    */
   className?: string;
@@ -119,6 +130,7 @@ export function AgentAudioVisualizerRadial({
   barCount,
   audioTrack,
   volumeBands,
+  motion: motionPreference = 'auto',
   className,
   style,
   ...props
@@ -184,10 +196,16 @@ export function AgentAudioVisualizerRadial({
     console.warn('barCount should be divisible by 4 for optimal visual results');
   }
 
+  const motion = useAgentMotion(motionPreference);
   const highlightedIndices = useAgentAudioVisualizerRadialAnimator(
     state,
     _barCount,
-    sequencerInterval
+    sequencerInterval,
+    motion
+  );
+  const shownBands = useMemo(
+    () => bandsForMotion(resolvedVolumeBands, motion),
+    [resolvedVolumeBands, motion]
   );
 
   const dotSize = useMemo(() => {
@@ -197,11 +215,16 @@ export function AgentAudioVisualizerRadial({
   return (
     <div
       data-lk-state={state}
-      className={cn(AgentAudioVisualizerRadialVariants({ size }), 'relative', className)}
+      className={cn(
+        AgentAudioVisualizerRadialVariants({ size }),
+        'relative',
+        motion !== 'full' && 'animate-none!',
+        className
+      )}
       style={{ ...style, color } as CSSProperties}
       {...props}
     >
-      {resolvedVolumeBands.map((band, idx) => {
+      {shownBands.map((band, idx) => {
         const angle = (idx / _barCount) * Math.PI * 2;
 
         return (
