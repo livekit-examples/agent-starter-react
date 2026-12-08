@@ -67,9 +67,50 @@ Leave `AGENT_NAME` blank for automatic dispatch, or set it to your agent's name 
 > [!NOTE]
 > Both options are for development only — any client can request a token. See [Token generation in production](#token-generation-in-production) before you ship.
 
+### Run with the vision agent
+
+Use the included token endpoint for the shared room. Set `LIVEKIT_URL`, `LIVEKIT_API_KEY`,
+and `LIVEKIT_API_SECRET` for the same LiveKit project as the worker. In this app's server-side `.env.local`,
+set `AGENT_NAME=vision-agent` and `AGENT_DEPLOYMENT=dev`. Start the Python worker
+with `lk agent dev --user-auth --deployment dev` in the vision-agent directory,
+then run `pnpm dev` here. Clear `AGENT_DEPLOYMENT` for a production worker.
+
+Choose **Voice** or **Text** and select **Join queue**. Everyone enters with camera and microphone off and can watch the current video and model results. The agent grants one connected participant a 60-second turn. Share a video source during your turn to enable chat and model controls. Voice mode also enables the microphone control. Stopping video releases the microphone and disables agent input until you share again. When your turn ends, sharing and inference stop. Stay to watch or select **Join queue again**.
+
+During your turn, select **Camera**, **Screen**,
+**Seattle Street Cam**, **Penguin Cam**, or **DW English**. Select another source to switch, or select the active source again to stop sharing.
+Seattle Street Cam shows downtown traffic at 2nd Avenue and Pike Street in 1080p at 30 fps. [Seattle Department of Transportation camera map](https://web.seattle.gov/travelers/)
+The San Diego Zoo Penguin Cam is live during local daylight hours and replays the day's footage overnight.
+
+Text sessions join with the microphone off. The **Video models**
+panel shows the agent's current catalog and active models. Start or stop a model
+there, or ask the agent to change it. Highlight takes an object name, and Caption
+takes a scene prompt. **Realtime decision** takes a yes/no question and shows
+the answer and its probability of yes. Use **Apply** to change a running
+model's prompt or question.
+
+The publisher chooses their own preview for the current turn. **Live video** shows
+movement immediately and updates overlays as results arrive. For body pose, the
+browser tracks joint movement between model updates. **Synced frames** displays
+each sampled image with the results computed on that image. Its cadence follows
+inference, and audio stays live. Spectators always see synced frames. While no
+model is active, they see a waiting message. Each publisher starts their turn in Live video.
+
+During your turn, use the **Target FPS** slider or its minus and plus buttons.
+Each model starts at up to 8 FPS. The agent sets a per-model slider ceiling. The agent lowers it when the gateway reports a smaller limit or the first five realtime decision reads indicate a slower session. Viewers can see each setting.
+Each active model shows measured FPS and average latency in milliseconds for results received over the last five seconds. Latency measures the round trip from the worker sending a frame to the model replying.
+
+### Unlimited admin turns
+
+Generate a random UUID v4 and set the frontend’s server-side `VISION_ADMIN_LINK_SHA256` to the SHA-256 hex digest of its lowercase text, without a trailing newline. Open `/admin#<uuid>` and select **Join queue**. The page removes the UUID from the address bar and keeps it in memory for that visit. Anyone with the original link can use it. Rotate the digest and redeploy to invalidate the link for new sign-ins. Admins wait in arrival order. Once active, they can publish until they select **End turn** or leave the room. **End turn** keeps them connected as a viewer. Public turns last 60 seconds.
+
+The token endpoint reserves the `vision_admin_` participant identity prefix for authenticated admins. Any additional token issuer for this room must also reserve that prefix.
+
 ## Token generation in production
 
-In production, you will be responsible for developing a solution to [generate tokens for your users](https://docs.livekit.io/home/server/generating-tokens/) that integrates with your authentication system. Add an authentication layer to [`app/api/token/route.ts`](./app/api/token/route.ts), or point `tokenEndpoint` in [`app/page.tsx`](./app/page.tsx) at your own token server and drop the development token server.
+The Vercel production deployment uses `LIVEKIT_TOKEN_AUTH=public` so visitors can start a voice or text session without signing in. For the Vision Agent, every visitor receives a short-lived, subscribe-only token for the deployment’s shared room. The server chooses the agent and room. The worker grants and revokes publishing permissions as visitors take turns. Set `VISION_ROOM_NAME` to override the default room name. Keep the LiveKit API key and secret in server-side environment variables.
+
+For a team-only deployment, enable Vercel Authentication for All Deployments and set `LIVEKIT_TOKEN_AUTH=vercel`.
 
 ## Project structure
 

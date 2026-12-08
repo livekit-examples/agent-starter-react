@@ -206,6 +206,8 @@ export interface AgentControlBarProps extends UseInputControlsProps {
    * @default false
    */
   isChatOpen?: boolean;
+  /** Label for the disconnect control in a text or voice session. */
+  disconnectLabel?: string;
   /** The callback for when the user disconnects. */
   onDisconnect?: () => void;
   /** The callback for when the chat is opened or closed. */
@@ -245,6 +247,7 @@ export function AgentControlBar({
   isConnected = false,
   saveUserChoices = true,
   onDisconnect,
+  disconnectLabel,
   onDeviceError,
   onIsChatOpenChange,
   className,
@@ -389,6 +392,7 @@ export function AgentControlBar({
         {visibleControls.leave && (
           <AgentDisconnectButton
             onClick={onDisconnect}
+            aria-label={disconnectLabel}
             disabled={!isConnected}
             className={cn(
               variant === 'livekit' &&
@@ -396,7 +400,11 @@ export function AgentControlBar({
             )}
           >
             <span className="sr-only uppercase @sm/agent-control-bar:not-sr-only">
-              End <span className="sr-only @md/agent-control-bar:not-sr-only">call</span>
+              {disconnectLabel ?? (
+                <>
+                  End <span className="sr-only @md/agent-control-bar:not-sr-only">call</span>
+                </>
+              )}
             </span>
           </AgentDisconnectButton>
         )}

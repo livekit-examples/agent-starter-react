@@ -1,21 +1,27 @@
 import { App } from '@/components/app/app';
+import { AppHeader } from '@/components/app/app-header';
 
-// Token source, in order of precedence: the LiveKit Cloud development token server
-// (LIVEKIT_TOKEN_SERVER_ID), the included token endpoint (LIVEKIT_URL, LIVEKIT_API_KEY,
-// LIVEKIT_API_SECRET), or the LiveKit homepage agent, which takes voice and text input only.
-const tokenServerId = process.env.LIVEKIT_TOKEN_SERVER_ID;
-const isHomepageAgent = !tokenServerId && !process.env.LIVEKIT_URL;
+// The shared Vision room needs the server-issued viewer grants from /api/token.
+const sharedVision =
+  (process.env.AGENT_NAME ?? 'vision-agent') === 'vision-agent' &&
+  !!(process.env.LIVEKIT_URL || process.env.LIVEKIT_TOKEN_SERVER_ID || process.env.AGENT_NAME);
+const tokenServerId = sharedVision ? undefined : process.env.LIVEKIT_TOKEN_SERVER_ID;
+const isHomepageAgent = !sharedVision && !tokenServerId && !process.env.LIVEKIT_URL;
 const tokenEndpoint = isHomepageAgent
   ? 'https://livekit.com/api/homepage-agent/token'
   : '/api/token';
 
 export default function Page() {
   return (
-    <App
-      tokenServerId={tokenServerId}
-      tokenEndpoint={tokenEndpoint}
-      agentName={process.env.AGENT_NAME}
-      isVideoInputSupported={!isHomepageAgent}
-    />
+    <>
+      <AppHeader visionEnabled={sharedVision} />
+      <App
+        tokenServerId={tokenServerId}
+        tokenEndpoint={tokenEndpoint}
+        agentName={process.env.AGENT_NAME ?? (isHomepageAgent ? undefined : 'vision-agent')}
+        deployment={process.env.AGENT_DEPLOYMENT}
+        isVideoInputSupported={!isHomepageAgent}
+      />
+    </>
   );
 }

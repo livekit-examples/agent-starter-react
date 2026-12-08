@@ -1,3 +1,4 @@
+import { ScanEye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 function WelcomeImage() {
@@ -19,27 +20,80 @@ function WelcomeImage() {
 }
 
 interface WelcomeViewProps {
+  admin?: boolean;
   startButtonText: string;
+  joining: boolean;
+  visionEnabled: boolean;
+  textOnly: boolean;
+  onTextOnlyChange: (value: boolean) => void;
   onStartCall: () => void;
 }
 
 export const WelcomeView = ({
+  admin,
   startButtonText,
+  joining,
+  visionEnabled,
+  textOnly,
+  onTextOnlyChange,
   onStartCall,
   ref,
 }: React.ComponentProps<'div'> & WelcomeViewProps) => {
   return (
     <div ref={ref}>
       <section className="bg-background flex flex-col items-center justify-center text-center">
-        <WelcomeImage />
+        {visionEnabled ? (
+          <ScanEye aria-hidden className="mb-4 size-16 stroke-[1.5]" />
+        ) : (
+          <WelcomeImage />
+        )}
 
-        <p className="text-foreground max-w-prose pt-1 leading-6 font-medium">
-          Chat live with your voice AI agent
-        </p>
+        {visionEnabled ? (
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            Realtime Video Agent
+          </h1>
+        ) : (
+          <p className="text-foreground max-w-prose pt-1 leading-6 font-medium">
+            Chat live with your voice AI agent
+          </p>
+        )}
+
+        {visionEnabled && (
+          <p className="text-muted-foreground mx-auto mt-2 max-w-sm px-3 text-sm">
+            {admin
+              ? 'Join the queue for an unlimited admin turn.'
+              : 'Watch together and take a 60-second turn.'}{' '}
+            Your shared video, chat, and results are visible to the room. Everyone can hear your
+            microphone when you turn it on.
+          </p>
+        )}
+
+        {visionEnabled && (
+          <div
+            role="group"
+            aria-label="Session mode"
+            className="bg-muted mt-5 inline-flex gap-1 rounded-full p-1"
+          >
+            {['Voice', 'Text'].map((mode) => (
+              <Button
+                key={mode}
+                disabled={joining}
+                size="sm"
+                className="rounded-full px-5"
+                variant={textOnly === (mode === 'Text') ? 'outline' : 'ghost'}
+                aria-pressed={textOnly === (mode === 'Text')}
+                onClick={() => onTextOnlyChange(mode === 'Text')}
+              >
+                {mode}
+              </Button>
+            ))}
+          </div>
+        )}
 
         <Button
           size="lg"
           onClick={onStartCall}
+          disabled={joining}
           className="mt-6 w-64 rounded-full font-mono text-xs font-bold tracking-wider uppercase"
         >
           {startButtonText}

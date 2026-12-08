@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { TokenSource } from 'livekit-client';
 import { useSession } from '@livekit/components-react';
 import { WarningIcon } from '@phosphor-icons/react/dist/ssr';
@@ -21,28 +21,57 @@ function AppSetup() {
 }
 
 interface AppProps {
+  adminKey?: string;
   tokenServerId?: string;
   tokenEndpoint: string;
   agentName?: string;
+  deployment?: string;
   isVideoInputSupported: boolean;
 }
 
-export function App({ tokenServerId, tokenEndpoint, agentName, isVideoInputSupported }: AppProps) {
+export function App({
+  adminKey,
+  tokenServerId,
+  tokenEndpoint,
+  agentName,
+  deployment,
+  isVideoInputSupported,
+}: AppProps) {
   const tokenSource = useMemo(
     () =>
       tokenServerId
         ? TokenSource.developmentTokenServer(tokenServerId)
-        : TokenSource.endpoint(tokenEndpoint),
-    [tokenServerId, tokenEndpoint]
+        : TokenSource.endpoint(
+            tokenEndpoint,
+            adminKey ? { headers: { Authorization: `Bearer ${adminKey}` } } : {}
+          ),
+    [tokenServerId, tokenEndpoint, adminKey]
   );
 
-  const session = useSession(tokenSource, agentName ? { agentName } : undefined);
+  const visionEnabled = isVideoInputSupported && agentName === 'vision-agent';
+  const [textOnly, setTextOnly] = useState(false);
+  const session = useSession(
+    tokenSource,
+    agentName
+      ? {
+          agentName,
+          ...(deployment && { deployment }),
+          ...(textOnly && { agentMetadata: 'text-video' }),
+        }
+      : undefined
+  );
 
   return (
     <AgentSessionProvider session={session}>
       <AppSetup />
       <main className="grid h-svh grid-cols-1 place-content-center">
-        <ViewController isVideoInputSupported={isVideoInputSupported} />
+        <ViewController
+          admin={!!adminKey}
+          isVideoInputSupported={isVideoInputSupported}
+          visionEnabled={visionEnabled}
+          textOnly={textOnly}
+          onTextOnlyChange={setTextOnly}
+        />
       </main>
       <StartAudioButton label="Start Audio" />
       <Toaster

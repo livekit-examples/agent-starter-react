@@ -5,6 +5,7 @@ import {
   RoomConfiguration,
   type VideoGrant,
 } from 'livekit-server-sdk';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 
 type ConnectionDetails = {
   serverUrl: string;
@@ -22,11 +23,13 @@ const LIVEKIT_URL = process.env.LIVEKIT_URL;
 export const revalidate = 0;
 
 export async function POST(req: Request) {
-  // make an exception for the vercel preview environment
-  if (process.env.NODE_ENV !== 'development' && process.env.IS_VERCEL_PREVIEW !== 'true') {
-    throw new Error(
-      'THIS API ROUTE IS INSECURE. DO NOT USE THIS ROUTE IN PRODUCTION WITHOUT AN AUTHENTICATION LAYER.'
-    );
+  const production = process.env.VERCEL_ENV === 'production';
+  const mode = process.env.LIVEKIT_TOKEN_AUTH;
+  const enabled = production
+    ? mode === 'public' || mode === 'vercel'
+    : process.env.NODE_ENV === 'development' || process.env.IS_VERCEL_PREVIEW === 'true';
+  if (!enabled) {
+    return new NextResponse('Room token issuance is disabled.', { status: 403 });
   }
 
   try {
@@ -42,19 +45,65 @@ export async function POST(req: Request) {
 
     // Parse room config from request body.
     const body = await req.json();
-    const roomConfig = body?.room_config
-      ? RoomConfiguration.fromJson(body.room_config, { ignoreUnknownFields: true })
-      : new RoomConfiguration();
+    let roomConfig: RoomConfiguration;
+    const agentName = process.env.AGENT_NAME ?? 'vision-agent';
+    const shared = agentName === 'vision-agent';
+    const admin = new URL(req.url).searchParams.get('admin') === '1';
+    if (admin) {
+      const expected = process.env.VISION_ADMIN_LINK_SHA256 ?? '';
+      const bearer = req.headers
+        .get('authorization')
+        ?.match(/^Bearer ([\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12})$/i);
+      if (
+        !shared ||
+        !/^[a-f0-9]{64}$/i.test(expected) ||
+        !bearer ||
+        !timingSafeEqual(
+          createHash('sha256').update(bearer[1].toLowerCase()).digest(),
+          Buffer.from(expected, 'hex')
+        )
+      ) {
+        return new NextResponse('Invalid admin link.', { status: 401 });
+      }
+    }
+    const textOnly = body?.room_config?.agents?.[0]?.metadata === 'text-video';
+    if (shared) {
+      roomConfig = new RoomConfiguration({
+        agents: [{ agentName, deployment: process.env.AGENT_DEPLOYMENT, metadata: 'vision-queue' }],
+      });
+    } else if (production) {
+      roomConfig = new RoomConfiguration({
+        agents: [
+          {
+            agentName: process.env.AGENT_NAME || 'vision-agent',
+            metadata: textOnly ? 'text-video' : '',
+          },
+        ],
+      });
+    } else {
+      roomConfig = RoomConfiguration.fromJson(body?.room_config ?? {}, {
+        ignoreUnknownFields: true,
+      });
+    }
 
     // Generate participant token
     const participantName = 'user';
-    const participantIdentity = `voice_assistant_user_${Math.floor(Math.random() * 10_000)}`;
-    const roomName = `voice_assistant_room_${Math.floor(Math.random() * 10_000)}`;
+    // Only this issuer assigns the reserved prefix used by the Vision Agent.
+    const participantIdentity = `${admin ? 'vision_admin_' : 'voice_assistant_user_'}${randomUUID()}`;
+    const roomName = shared
+      ? process.env.VISION_ROOM_NAME ||
+        `vision-public-${process.env.VERCEL_ENV || process.env.NODE_ENV}-${process.env.AGENT_DEPLOYMENT || 'default'}`
+      : `voice_assistant_room_${randomUUID()}`;
 
     const participantToken = await createParticipantToken(
-      { identity: participantIdentity, name: participantName },
+      {
+        identity: participantIdentity,
+        name: participantName,
+        ...(shared && { attributes: { 'vision.input': textOnly ? 'text' : 'voice' } }),
+      },
       roomName,
-      roomConfig
+      roomConfig,
+      shared
     );
 
     // Return connection details
@@ -79,7 +128,8 @@ export async function POST(req: Request) {
 function createParticipantToken(
   userInfo: AccessTokenOptions,
   roomName: string,
-  roomConfig: RoomConfiguration | undefined
+  roomConfig: RoomConfiguration | undefined,
+  shared: boolean
 ): Promise<string> {
   const at = new AccessToken(API_KEY, API_SECRET, {
     ...userInfo,
@@ -88,8 +138,9 @@ function createParticipantToken(
   const grant: VideoGrant = {
     room: roomName,
     roomJoin: true,
-    canPublish: true,
-    canPublishData: true,
+    canPublish: !shared,
+    canPublishData: !shared,
+    ...(shared && { canUpdateOwnMetadata: true, canManageAgentSession: false }),
     canSubscribe: true,
   };
   at.addGrant(grant);
