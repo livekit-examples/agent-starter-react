@@ -81,7 +81,7 @@ export function VisionSession({ textOnly }: { textOnly: boolean }) {
     const timer = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(timer);
   }, [turn?.endsAt]);
-  const remaining = Math.min(60, Math.max(0, Math.ceil(((turn?.endsAt ?? 0) - now) / 1000)));
+  const remaining = Math.min(120, Math.max(0, Math.ceil(((turn?.endsAt ?? 0) - now) / 1000)));
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare]);
   const shown = tracks.find(
     (ref) => ref.participant.sid === turn?.active && !ref.publication.isMuted
@@ -171,8 +171,8 @@ export function VisionSession({ textOnly }: { textOnly: boolean }) {
             </span>
           </div>
         </header>
-        <div className="bg-muted mb-2 flex min-h-10 shrink-0 items-center justify-between gap-2 rounded-xl px-3 text-sm">
-          <span role="status">
+        <div className="bg-muted mb-2 flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm">
+          <span role="status" className="mr-auto">
             {!turn
               ? 'Connecting to the queue…'
               : myTurn
@@ -188,21 +188,6 @@ export function VisionSession({ textOnly }: { textOnly: boolean }) {
               </span>
             )}
           </span>
-          {myTurn && turn?.id && !turn.endsAt && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={async () => {
-                try {
-                  await localParticipant.setAttributes({ 'vision.endTurn': turnId });
-                } catch {
-                  toast.error('Could not end your turn. Try again.');
-                }
-              }}
-            >
-              End turn
-            </Button>
-          )}
           {turn &&
           !myTurn &&
           !position &&
@@ -226,6 +211,21 @@ export function VisionSession({ textOnly }: { textOnly: boolean }) {
             </Button>
           ) : (
             turn && <span className="text-muted-foreground text-xs">{turn.count} waiting</span>
+          )}
+          {myTurn && turn?.id && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                try {
+                  await localParticipant.setAttributes({ 'vision.endTurn': turnId });
+                } catch {
+                  toast.error('Could not pass your turn. Try again.');
+                }
+              }}
+            >
+              Pass turn
+            </Button>
           )}
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto max-md:[container-type:size] md:grid md:grid-cols-[minmax(0,1fr)_19rem] md:grid-rows-[minmax(0,1fr)] md:content-stretch md:gap-4 md:overflow-hidden">

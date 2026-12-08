@@ -62,7 +62,7 @@ export const WelcomeView = ({
           <p className="text-muted-foreground mx-auto mt-2 max-w-sm px-3 text-sm">
             {admin
               ? 'Join the queue for an unlimited admin turn.'
-              : 'Watch together and take a 60-second turn.'}{' '}
+              : 'Watch together and take a 120-second turn.'}{' '}
             Your shared video, chat, and results are visible to the room. Everyone can hear your
             microphone when you turn it on.
           </p>

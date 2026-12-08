@@ -75,7 +75,7 @@ set `AGENT_NAME=vision-agent` and `AGENT_DEPLOYMENT=dev`. Start the Python worke
 with `lk agent dev --user-auth --deployment dev` in the vision-agent directory,
 then run `pnpm dev` here. Clear `AGENT_DEPLOYMENT` for a production worker.
 
-Choose **Voice** or **Text** and select **Join queue**. Everyone enters with camera and microphone off and can watch the current video and model results. The agent grants one connected participant a 60-second turn. Share a video source during your turn to enable chat and model controls. Voice mode also enables the microphone control. Stopping video releases the microphone and disables agent input until you share again. When your turn ends, sharing and inference stop. Stay to watch or select **Join queue again**.
+Choose **Voice** or **Text** and select **Join queue**. Everyone enters with camera and microphone off and can watch the current video and model results. The agent grants one connected participant a 120-second turn. Share a video source during your turn to enable chat and model controls. Voice mode also enables the microphone control. Stopping video releases the microphone and disables agent input until you share again. Select **Pass turn** to hand off early. When your turn ends, sharing and inference stop and the agent clears your caption memory. Stay to watch or select **Join queue again**.
 
 During your turn, select **Camera**, **Screen**,
 **Seattle Street Cam**, **Penguin Cam**, or **DW English**. Select another source to switch, or select the active source again to stop sharing.
@@ -102,7 +102,7 @@ Each active model shows measured FPS and average latency in milliseconds for res
 
 ### Unlimited admin turns
 
-Generate a random UUID v4 and set the frontend’s server-side `VISION_ADMIN_LINK_SHA256` to the SHA-256 hex digest of its lowercase text, without a trailing newline. Open `/admin#<uuid>` and select **Join queue**. The page removes the UUID from the address bar and keeps it in memory for that visit. Anyone with the original link can use it. Rotate the digest and redeploy to invalidate the link for new sign-ins. Admins wait in arrival order. Once active, they can publish until they select **End turn** or leave the room. **End turn** keeps them connected as a viewer. Public turns last 60 seconds.
+Generate a random UUID v4 and set the frontend’s server-side `VISION_ADMIN_LINK_SHA256` to the SHA-256 hex digest of its lowercase text, without a trailing newline. Open `/admin#<uuid>` and select **Join queue**. The page removes the UUID from the address bar and keeps it in memory for that visit. Anyone with the original link can use it. Rotate the digest and redeploy to invalidate the link for new sign-ins. Admins wait in arrival order. Once active, they can publish until they select **Pass turn** or leave the room. **Pass turn** keeps them connected as a viewer. Public turns last 120 seconds.
 
 The token endpoint reserves the `vision_admin_` participant identity prefix for authenticated admins. Any additional token issuer for this room must also reserve that prefix.
 
