@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   AccessToken,
   type AccessTokenOptions,
+  RoomAgentDispatch,
   RoomConfiguration,
   type VideoGrant,
 } from 'livekit-server-sdk';
@@ -17,6 +18,9 @@ type ConnectionDetails = {
 const API_KEY = process.env.LIVEKIT_API_KEY;
 const API_SECRET = process.env.LIVEKIT_API_SECRET;
 const LIVEKIT_URL = process.env.LIVEKIT_URL;
+
+// The agent that a client can dispatch. Leave blank for automatic dispatch.
+const AGENT_NAME = process.env.AGENT_NAME;
 
 // don't cache the results
 export const revalidate = 0;
@@ -41,10 +45,36 @@ export async function POST(req: Request) {
     }
 
     // Parse room config from request body.
-    const body = await req.json();
-    const roomConfig = body?.room_config
-      ? RoomConfiguration.fromJson(body.room_config, { ignoreUnknownFields: true })
-      : new RoomConfiguration();
+    const body = await req.json().catch(() => undefined);
+    let requestedRoomConfig: RoomConfiguration | undefined;
+    try {
+      requestedRoomConfig = body?.room_config
+        ? RoomConfiguration.fromJson(body.room_config, { ignoreUnknownFields: true })
+        : undefined;
+    } catch {
+      return new NextResponse('Invalid room configuration', { status: 400 });
+    }
+
+    // Validate the room config. Copy only the fields that this app allows.
+    // Don't pass the room config from the request to the token unchanged.
+    const roomConfig = new RoomConfiguration();
+    const agent = requestedRoomConfig?.agents[0];
+    if (agent) {
+      if (!AGENT_NAME || agent.agentName !== AGENT_NAME) {
+        return new NextResponse('Agent not allowed', { status: 400 });
+      }
+      // To allow a deployment, check it against a list of allowed values and set it on the dispatch.
+      if (agent.deployment) {
+        return new NextResponse('Deployment not allowed', { status: 400 });
+      }
+      roomConfig.agents = [
+        new RoomAgentDispatch({
+          agentName: agent.agentName,
+          // The client sets the agent metadata. Handle it as user input in your agent.
+          metadata: agent.metadata,
+        }),
+      ];
+    }
 
     // Generate participant token
     const participantName = 'user';
