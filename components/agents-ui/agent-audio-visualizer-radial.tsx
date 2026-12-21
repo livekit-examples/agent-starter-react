@@ -30,7 +30,7 @@ export function normalizeVolumeBands(bands: number[], count: number): number[] {
 
 export const AgentAudioVisualizerRadialVariants = cva(
   [
-    'relative flex items-center justify-center',
+    'relative flex items-center justify-center text-primary',
     '**:data-lk-index:bg-current/10',
     '**:data-lk-index:absolute **:data-lk-index:top-1/2 **:data-lk-index:left-1/2 **:data-lk-index:origin-bottom **:data-lk-index:-translate-x-1/2',
     '**:data-lk-index:rounded-full **:data-lk-index:transition-colors **:data-lk-index:duration-150 **:data-lk-index:ease-linear **:data-lk-index:data-[lk-highlighted=true]:bg-current',
@@ -70,9 +70,10 @@ export interface AgentAudioVisualizerRadialProps {
    */
   state?: AgentState;
   /**
-   * The color of the radial bars in hexidecimal format.
+   * The color of the radial bars. Any CSS color, including theme variables such as
+   * `var(--primary)`. Defaults to `text-primary`; a text color class in `className` also sets it.
    */
-  color?: `#${string}`;
+  color?: string;
   /**
    * The radius (distance from center) for the radial bars.
    * If not provided, defaults based on size.
