@@ -2,17 +2,22 @@
 
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { Track } from 'livekit-client';
-import { Loader, MessageSquareTextIcon, SendHorizontal } from 'lucide-react';
+import { MessageSquareTextIcon } from 'lucide-react';
 import { type MotionProps, motion } from 'motion/react';
 import { useChat, useSessionContext } from '@livekit/components-react';
+import {
+  AgentComposer,
+  AgentComposerField,
+  AgentComposerInput,
+  AgentComposerSubmit,
+} from '@/components/agents-ui/agent-composer';
 import { AgentDisconnectButton } from '@/components/agents-ui/agent-disconnect-button';
+import { AgentIconToggle } from '@/components/agents-ui/agent-icon-toggle';
 import { AgentTrackControl } from '@/components/agents-ui/agent-track-control';
 import {
   AgentTrackToggle,
   agentTrackToggleVariants,
 } from '@/components/agents-ui/agent-track-toggle';
-import { Button } from '@/components/ui/button';
-import { Toggle } from '@/components/ui/toggle';
 import {
   type UseInputControlsProps,
   useInputControls,
@@ -63,43 +68,12 @@ const MOTION_PROPS: MotionProps = {
 
 interface AgentChatInputProps {
   chatOpen: boolean;
-  onSend?: (message: string) => void;
+  onSend: (message: string) => Promise<void>;
   className?: string;
 }
 
-function AgentChatInput({ chatOpen, onSend = async () => {}, className }: AgentChatInputProps) {
+function AgentChatInput({ chatOpen, onSend, className }: AgentChatInputProps) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const [isSending, setIsSending] = useState(false);
-  const [message, setMessage] = useState<string>('');
-  const isDisabled = isSending || message.trim().length === 0;
-
-  const handleSend = async () => {
-    if (isDisabled) {
-      return;
-    }
-
-    try {
-      setIsSending(true);
-      await onSend(message.trim());
-      setMessage('');
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsSending(false);
-    }
-  };
-
-  const handleKeyDown = async (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
-
-  const handleButtonClick = async () => {
-    if (isDisabled) return;
-    await handleSend();
-  };
 
   useEffect(() => {
     if (!chatOpen) return;
@@ -108,28 +82,17 @@ function AgentChatInput({ chatOpen, onSend = async () => {}, className }: AgentC
   }, [chatOpen]);
 
   return (
-    <div className={cn('mb-3 flex grow items-end gap-2 rounded-md pl-1 text-sm', className)}>
-      <textarea
-        ref={inputRef}
-        value={message}
-        disabled={!chatOpen || isSending}
-        placeholder="Type something..."
-        onKeyDown={handleKeyDown}
-        onChange={(e) => setMessage(e.target.value)}
-        className="field-sizing-content max-h-16 min-h-8 flex-1 resize-none [scrollbar-width:thin] py-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-      />
-      <Button
-        size="icon"
-        type="button"
-        disabled={isDisabled}
-        variant={isDisabled ? 'secondary' : 'default'}
-        title={isSending ? 'Sending...' : 'Send'}
-        onClick={handleButtonClick}
-        className="self-end disabled:cursor-not-allowed"
-      >
-        {isSending ? <Loader className="animate-spin" /> : <SendHorizontal />}
-      </Button>
-    </div>
+    <AgentComposer
+      onSend={onSend}
+      disabled={!chatOpen}
+      onError={console.error}
+      className={cn('mb-3 grow rounded-md pl-1', className)}
+    >
+      <AgentComposerField>
+        <AgentComposerInput ref={inputRef} placeholder="Type something..." />
+        <AgentComposerSubmit />
+      </AgentComposerField>
+    </AgentComposer>
   );
 }
 
@@ -262,6 +225,8 @@ export function AgentControlBar({
     handleVideoDeviceChange,
     handleMicrophoneDeviceSelectError,
     handleCameraDeviceSelectError,
+    microphoneError,
+    cameraError,
   } = useInputControls({ onDeviceError, saveUserChoices });
 
   const handleSendMessage = async (message: string) => {
@@ -316,15 +281,16 @@ export function AgentControlBar({
               aria-label="Toggle microphone"
               source={Track.Source.Microphone}
               pressed={microphoneToggle.enabled}
-              disabled={microphoneToggle.pending}
+              pending={microphoneToggle.pending}
               audioTrack={microphoneTrack}
               onPressedChange={microphoneToggle.toggle}
               onActiveDeviceChange={handleAudioDeviceChange}
               onMediaDeviceError={handleMicrophoneDeviceSelectError}
+              error={microphoneError}
               className={cn(
                 variant === 'livekit' && [
                   LK_TOGGLE_VARIANT_1,
-                  'rounded-full [&_button:first-child]:rounded-l-full [&_button:last-child]:rounded-r-full',
+                  'rounded-full [&_button:first-of-type]:rounded-l-full [&_button:last-of-type]:rounded-r-full',
                 ]
               )}
             />
@@ -339,14 +305,14 @@ export function AgentControlBar({
               source={Track.Source.Camera}
               pressed={cameraToggle.enabled}
               pending={cameraToggle.pending}
-              disabled={cameraToggle.pending}
               onPressedChange={cameraToggle.toggle}
               onMediaDeviceError={handleCameraDeviceSelectError}
+              error={cameraError}
               onActiveDeviceChange={handleVideoDeviceChange}
               className={cn(
                 variant === 'livekit' && [
                   LK_TOGGLE_VARIANT_1,
-                  'rounded-full [&_button:first-child]:rounded-l-full [&_button:last-child]:rounded-r-full',
+                  'rounded-full [&_button:first-of-type]:rounded-l-full [&_button:last-of-type]:rounded-r-full',
                 ]
               )}
             />
@@ -359,7 +325,7 @@ export function AgentControlBar({
               aria-label="Toggle screen share"
               source={Track.Source.ScreenShare}
               pressed={screenShareToggle.enabled}
-              disabled={screenShareToggle.pending}
+              pending={screenShareToggle.pending}
               onPressedChange={screenShareToggle.toggle}
               className={cn(variant === 'livekit' && [LK_TOGGLE_VARIANT_2, 'rounded-full'])}
             />
@@ -367,9 +333,10 @@ export function AgentControlBar({
 
           {/* Toggle Transcript */}
           {visibleControls.chat && (
-            <Toggle
+            <AgentIconToggle
               variant={variant === 'outline' ? 'outline' : 'default'}
               pressed={isChatOpen || isChatOpenUncontrolled}
+              icon={<MessageSquareTextIcon />}
               aria-label="Toggle transcript"
               onPressedChange={(state) => {
                 if (!onIsChatOpenChange) setIsChatOpenUncontrolled(state);
@@ -379,9 +346,7 @@ export function AgentControlBar({
                 variant: variant === 'outline' ? 'outline' : 'default',
                 className: cn(variant === 'livekit' && [LK_TOGGLE_VARIANT_2, 'rounded-full']),
               })}
-            >
-              <MessageSquareTextIcon />
-            </Toggle>
+            />
           )}
         </div>
 
