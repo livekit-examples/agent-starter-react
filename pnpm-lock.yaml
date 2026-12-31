@@ -93,8 +93,8 @@ importers:
         specifier: ^2.18.0
         version: 2.18.0
       lucide-react:
-        specifier: ^0.555.0
-        version: 0.555.0(react@19.1.1)
+        specifier: ^1.33.0
+        version: 1.98.0(@types/react@19.1.12)(react@19.1.1)
       media-chrome:
         specifier: ^4.17.2
         version: 4.17.2(react@19.1.1)
@@ -3072,10 +3072,14 @@ packages:
     peerDependencies:
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
 
-  lucide-react@0.555.0:
-    resolution: {integrity: sha512-D8FvHUGbxWBRQM90NZeIyhAvkFfsh3u9ekrMvJ30Z6gnpBHS6HC6ldLg7tL45hwiIz/u66eKDtdA23gwwGsAHA==}
+  lucide-react@1.98.0:
+    resolution: {integrity: sha512-jqgXiyPvRkzU3rubWiLkUdxKnpbqINIL7CEFJVgky/uXlGtWDwKNkWsDgFF06ZrLmOSSDoQoxDkt/VtMtnk1xQ==}
     peerDependencies:
+      '@types/react': '*'
       react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   machina@7.0.1:
     resolution: {integrity: sha512-0Xkgs8NeBvO2hW6bjJT8ewLWrMfh1haMPstaghpASWjXkLjRhtDiaJG1Kb7mslaOHxZYxpH7PIjpmirRVYbMMA==}
@@ -7244,9 +7248,11 @@ snapshots:
     dependencies:
       react: 19.1.1
 
-  lucide-react@0.555.0(react@19.1.1):
+  lucide-react@1.98.0(@types/react@19.1.12)(react@19.1.1):
     dependencies:
       react: 19.1.1
+    optionalDependencies:
+      '@types/react': 19.1.12
 
   machina@7.0.1: {}
 

@@ -212,6 +212,11 @@ export type AgentTrackControlProps = VariantProps<typeof toggleVariants> & {
    */
   onMediaDeviceError?: (error: Error) => void;
   /**
+   * Why the track couldn't start, such as a `NotAllowedError`. Shown in the toggle's tooltip.
+   * Without one, the tooltip says so when there's no device.
+   */
+  error?: unknown;
+  /**
    * Callback when the active device changes.
    */
   onActiveDeviceChange?: (deviceId: string) => void;
@@ -246,6 +251,7 @@ export function AgentTrackControl({
   onPressedChange,
   onMediaDeviceError,
   onActiveDeviceChange,
+  error,
 }: AgentTrackControlProps) {
   const room = useMaybeRoomContext();
   const [requestPermissionsState, setRequestPermissionsState] = useState(false);
@@ -299,9 +305,17 @@ export function AgentTrackControl({
         pending={pending}
         variant={variant ?? 'default'}
         pressed={resolvedPressed}
-        disabled={noDevices || disabled}
+        disabled={disabled}
+        // Not `disabled`, so the toggle keeps focus and its tooltip can say there's no device
+        aria-disabled={noDevices || undefined}
         onPressedChange={onPressedChange}
-        className="peer/track group/track focus:z-10 has-[.audiovisualizer]:w-auto has-[.audiovisualizer]:px-3 has-[~_button]:rounded-r-none has-[~_button]:border-r-0 has-[~_button]:pr-2 has-[~_button]:pl-3"
+        error={
+          error ?? (noDevices ? new DOMException('No device found', 'NotFoundError') : undefined)
+        }
+        className={cn(
+          'peer/track group/track focus:z-10 has-[.audiovisualizer]:w-auto has-[.audiovisualizer]:px-3 has-[~_button]:rounded-r-none has-[~_button]:border-r-0 has-[~_button]:pr-2 has-[~_button]:pl-3',
+          noDevices && 'opacity-50'
+        )}
       >
         {audioTrack && (
           <AgentAudioVisualizerBar

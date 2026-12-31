@@ -111,12 +111,15 @@ const ANNOUNCEMENT_LIFETIME_MS = 7000;
  */
 const HISTORY_BATCH_SIZE = 3;
 
-/** Strips Markdown punctuation that would be read aloud. Leaves lone symbols like `5 * 3`. */
+/**
+ * Strips Markdown punctuation that would be read aloud. Leaves lone symbols like `5 * 3`. Link text
+ * can't hold `[`, so a long run of `[` stays fast. A link's URL can hold one level of `()`.
+ */
 function toSpokenText(markdown: string) {
   return markdown
     .replace(/^\s*```.*$/gm, '')
     .replace(/`([^`\n]+)`/g, '$1')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!?\[([^[\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, '$1')
     .replace(/(\*\*|__|~~)(?=\S)([^\n]*?\S)\1/g, '$2')
     .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/g, '$1$2')
     .replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?!\w)/g, '$1$2')
@@ -133,8 +136,10 @@ function announcementKey(message: ReceivedMessage) {
 /** Whether Markdown stops partway through a link or code span. */
 function hasUnfinishedMarkdown(markdown: string) {
   return (
-    /\[[^\]]*$/.test(markdown) ||
-    /\]\([^)]*$/.test(markdown) ||
+    // An open `[` with no `]` after it. Index checks, not regexes, so long input stays fast.
+    markdown.lastIndexOf('[') > markdown.lastIndexOf(']') ||
+    // A `](` with no `)` after it
+    markdown.lastIndexOf('](') > markdown.lastIndexOf(')') ||
     (markdown.match(/`/g)?.length ?? 0) % 2 === 1
   );
 }

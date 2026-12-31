@@ -2,7 +2,6 @@ import { type ComponentProps, Fragment, useMemo, useState } from 'react';
 import { type VariantProps, cva } from 'class-variance-authority';
 import { Track } from 'livekit-client';
 import {
-  LoaderIcon,
   MicIcon,
   MicOffIcon,
   MonitorOffIcon,
@@ -10,7 +9,7 @@ import {
   VideoIcon,
   VideoOffIcon,
 } from 'lucide-react';
-import { Toggle } from '@/components/ui/toggle';
+import { AgentIconToggle, describeMediaError } from '@/components/agents-ui/agent-icon-toggle';
 import { cn } from '@/lib/shadcn/utils';
 
 export const agentTrackToggleVariants = cva(['size-9'], {
@@ -43,11 +42,7 @@ export const agentTrackToggleVariants = cva(['size-9'], {
   },
 });
 
-function getSourceIcon(source: Track.Source, enabled: boolean, pending = false) {
-  if (pending) {
-    return LoaderIcon;
-  }
-
+function getSourceIcon(source: Track.Source, enabled: boolean) {
   switch (source) {
     case Track.Source.Microphone:
       return enabled ? MicIcon : MicOffIcon;
@@ -59,6 +54,12 @@ function getSourceIcon(source: Track.Source, enabled: boolean, pending = false) 
       return Fragment;
   }
 }
+
+const SOURCE_NAMES: Record<string, string> = {
+  microphone: 'Microphone',
+  camera: 'Camera',
+  screen_share: 'Screen share',
+};
 
 /**
  * Props for the AgentTrackToggle component.
@@ -80,7 +81,7 @@ export type AgentTrackToggleProps = VariantProps<typeof agentTrackToggleVariants
     source: 'camera' | 'microphone' | 'screen_share';
     /**
      * Whether the toggle is in a pending/loading state.
-     * When true, displays a loading spinner icon.
+     * When true, displays a loading spinner icon and ignores presses.
      * @defaultValue false
      */
     pending?: boolean;
@@ -98,11 +99,17 @@ export type AgentTrackToggleProps = VariantProps<typeof agentTrackToggleVariants
      * Callback fired when the pressed state changes.
      */
     onPressedChange?: (pressed: boolean) => void;
+    /**
+     * Why the track couldn't start, such as a `NotAllowedError`. Marked with a badge, shown in a
+     * tooltip and announced to screen readers.
+     */
+    error?: unknown;
   };
 
 /**
  * A toggle button for controlling track publishing state.
  * Displays appropriate icons based on the track source and state.
+ * With `error`, it says what went wrong in a tooltip and announces it.
  *
  * @extends ComponentProps<'button'>
  *
@@ -124,6 +131,7 @@ export function AgentTrackToggle({
   defaultPressed = false,
   className,
   onPressedChange,
+  error,
   ...props
 }: AgentTrackToggleProps) {
   const [uncontrolledPressed, setUncontrolledPressed] = useState(defaultPressed ?? false);
@@ -132,7 +140,7 @@ export function AgentTrackToggle({
     () => (isControlled ? pressed : uncontrolledPressed) ?? false,
     [isControlled, pressed, uncontrolledPressed]
   );
-  const IconComponent = getSourceIcon(source as Track.Source, resolvedPressed, pending);
+  const IconComponent = getSourceIcon(source as Track.Source, resolvedPressed);
   const handlePressedChange = (nextPressed: boolean) => {
     if (!isControlled) {
       setUncontrolledPressed(nextPressed);
@@ -141,11 +149,13 @@ export function AgentTrackToggle({
   };
 
   return (
-    <Toggle
+    <AgentIconToggle
       size={size}
       variant={variant}
-      pressed={isControlled ? pressed : undefined}
-      defaultPressed={isControlled ? undefined : defaultPressed}
+      pressed={resolvedPressed}
+      pending={pending}
+      icon={<IconComponent />}
+      error={describeMediaError(SOURCE_NAMES[source] ?? 'Device', error)}
       aria-label={`Toggle ${source}`}
       onPressedChange={handlePressedChange}
       className={cn(
@@ -156,9 +166,6 @@ export function AgentTrackToggle({
         })
       )}
       {...props}
-    >
-      <IconComponent className={cn(pending && 'animate-spin')} />
-      {props.children}
-    </Toggle>
+    />
   );
 }
